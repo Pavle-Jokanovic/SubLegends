@@ -1,31 +1,35 @@
-This is a Kotlin Multiplatform project targeting Android, Desktop (JVM).
+# SubLegends
 
-* [/shared](./shared/src) is for code that will be shared across your Compose Multiplatform applications.
-  It contains several subfolders:
-    - [commonMain](./shared/src/commonMain/kotlin) is for code that’s common for all targets.
-    - Other folders are for Kotlin code that will be compiled for only the platform indicated in the folder name.
-      For example, if you want to use Apple’s CoreCrypto for the iOS part of your Kotlin app,
-      the [iosMain](./shared/src/iosMain/kotlin) folder would be the right place for such calls.
-      Similarly, if you want to edit the Desktop (JVM) specific part, the [jvmMain](./shared/src/jvmMain/kotlin)
-      folder is the appropriate location.
+SubLegends is a two-player submarine game with a desktop judge and Android
+controllers. The desktop app owns the match state and accepts both phone
+connections over the local network. The Android apps show each player their
+position, facing, and nearby grid walls, and let them choose a direction and
+lock in a move, missile, or sonar action.
 
-### Running the apps
+The judge resolves both locked turns together. Movement stays within the 9x9
+grid, missiles travel in the selected direction and reveal their path, and
+sonar reveals a 3x3 area and reports an opponent detected there. A missile hit
+ends the match.
 
-Use the run configurations provided by the run widget in your IDE's toolbar. You can also use these commands and
-options:
+## Running
 
-- Android app: `./gradlew :androidApp:assembleDebug`
-- Desktop app:
-    - Hot reload: `./gradlew :desktopApp:hotRun --auto`
-    - Standard run: `./gradlew :desktopApp:run`
+Start the desktop app with `./gradlew :desktopApp:run` (or `gradlew.bat` on
+Windows). It starts the game server on TCP port `8765` and LAN discovery on UDP
+port `8766`; the desktop window shows the host's LAN addresses and listening
+port. On each Android phone, scan for the desktop host or enter its LAN address
+and port manually. Both phones must be connected before the match begins.
 
-### Running tests
+Allow the desktop app through the host computer's firewall for the private
+network if the phones cannot connect.
 
-Use the run button in your IDE's editor gutter, or run tests using Gradle tasks:
+## Tests
 
-- Android tests: `./gradlew :shared:testAndroidHostTest`
-- Desktop tests: `./gradlew :shared:jvmTest`
+Run shared game/protocol tests and both app test suites with:
 
----
+```shell
+./gradlew :shared:jvmTest :androidApp:testDebugUnitTest :desktopApp:test
+```
 
-Learn more about [Kotlin Multiplatform](https://www.jetbrains.com/help/kotlin-multiplatform-dev/get-started.html)…
+The shared tests cover turn resolution and protocol encoding. Android unit
+tests cover controller input and turn locking; desktop tests exercise the
+server over TCP with two connected players.

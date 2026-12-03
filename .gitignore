@@ -18,5 +18,17 @@ captures
 **/xcshareddata/WorkspaceSettings.xcsettings
 node_modules/
 .env
+.env.*
 *.jks
 *.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+keystore.properties
+signing.properties
+secrets.properties
+*.secrets.properties
+*.local.properties
+google-services.json
+network-config.json
