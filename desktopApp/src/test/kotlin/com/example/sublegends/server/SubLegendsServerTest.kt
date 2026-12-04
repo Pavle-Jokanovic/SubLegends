@@ -22,6 +22,66 @@ import kotlin.test.assertTrue
 class SubLegendsServerTest {
 
     @Test
+    fun singlePlayerModeAutomaticallyLocksAiTurnAndAdvances() {
+        val server = SubLegendsServer(requestedPort = 0, enableDiscovery = false, singlePlayerMode = true)
+        server.start()
+        assertTrue(server.boundPort > 0)
+
+        server.use {
+            Socket("127.0.0.1", server.boundPort).use { player ->
+                player.soTimeout = 3000
+                val reader = player.reader()
+                val writer = player.writer()
+
+                writer.send(ClientMessage.JoinRequest(PlayerId.PLAYER_1))
+                val joined = assertIs<ServerMessage.JoinAccepted>(reader.receive())
+                assertTrue(joined.snapshot.opponentConnected)
+                assertEquals(GamePhase.IN_PROGRESS, joined.snapshot.phase)
+                val aiTurn = SubmarineAi().chooseTurn(server.boardState.value)
+
+                writer.send(
+                    ClientMessage.LockTurn(
+                        TurnSubmission(
+                            PlayerId.PLAYER_1,
+                            1,
+                            joined.snapshot.position,
+                            Direction.EAST,
+                            TurnAction.MOVE,
+                        )
+                    )
+                )
+                val afterTurn = assertIs<ServerMessage.StateSync>(reader.receive())
+
+                assertEquals(2, afterTurn.snapshot.turnNumber)
+                assertEquals(expectedStep(joined.snapshot.position, Direction.EAST), afterTurn.snapshot.position)
+                val aiStart = aiTurn.reportedPosition
+                assertEquals(
+                    if (aiTurn.action == TurnAction.MOVE) expectedStep(aiStart, aiTurn.direction) else aiStart,
+                    server.boardState.value.submarines.getValue(PlayerId.PLAYER_2).position,
+                )
+                assertTrue(server.boardState.value.visibleTiles.isEmpty())
+            }
+        }
+    }
+
+    @Test
+    fun singlePlayerModeReservesPlayerTwoForAi() {
+        val server = SubLegendsServer(requestedPort = 0, enableDiscovery = false, singlePlayerMode = true)
+        server.start()
+        assertTrue(server.boundPort > 0)
+
+        server.use {
+            Socket("127.0.0.1", server.boundPort).use { client ->
+                client.soTimeout = 3000
+                client.writer().send(ClientMessage.JoinRequest(PlayerId.PLAYER_2))
+
+                val rejected = assertIs<ServerMessage.JoinRejected>(client.reader().receive())
+                assertEquals("Player 2 is reserved for the AI. Connect as Player 1.", rejected.reason)
+            }
+        }
+    }
+
+    @Test
     fun waitsForBothLockedTurnsThenPublishesSimultaneousMovement() {
         val server = SubLegendsServer(requestedPort = 0, enableDiscovery = false)
         server.start()
@@ -38,15 +98,17 @@ class SubLegendsServerTest {
                     val playerTwoWriter = playerTwo.writer()
 
                     playerOneWriter.send(ClientMessage.JoinRequest(PlayerId.PLAYER_1))
-                    assertIs<ServerMessage.JoinAccepted>(playerOneReader.receive())
+                    val playerOneJoined = assertIs<ServerMessage.JoinAccepted>(playerOneReader.receive())
 
                     playerTwoWriter.send(ClientMessage.JoinRequest(PlayerId.PLAYER_2))
-                    assertIs<ServerMessage.JoinAccepted>(playerTwoReader.receive())
+                    val playerTwoJoined = assertIs<ServerMessage.JoinAccepted>(playerTwoReader.receive())
                     assertIs<ServerMessage.StateSync>(playerOneReader.receive())
+                    val p1Start = playerOneJoined.snapshot.position
+                    val p2Start = playerTwoJoined.snapshot.position
 
                     playerOneWriter.send(
                         ClientMessage.LockTurn(
-                            TurnSubmission(PlayerId.PLAYER_1, 1, GridPosition(0, 0), Direction.EAST, TurnAction.MOVE)
+                            TurnSubmission(PlayerId.PLAYER_1, 1, p1Start, Direction.EAST, TurnAction.MOVE)
                         )
                     )
                     val oneLockedSync = assertIs<ServerMessage.StateSync>(playerOneReader.receive())
@@ -57,7 +119,7 @@ class SubLegendsServerTest {
 
                     playerTwoWriter.send(
                         ClientMessage.LockTurn(
-                            TurnSubmission(PlayerId.PLAYER_2, 1, GridPosition(8, 8), Direction.WEST, TurnAction.MOVE)
+                            TurnSubmission(PlayerId.PLAYER_2, 1, p2Start, Direction.WEST, TurnAction.MOVE)
                         )
                     )
                     val oneResolvedSync = assertIs<ServerMessage.StateSync>(playerOneReader.receive())
@@ -65,8 +127,8 @@ class SubLegendsServerTest {
 
                     assertEquals(2, oneResolvedSync.snapshot.turnNumber)
                     assertEquals(2, twoResolvedSync.snapshot.turnNumber)
-                    assertEquals(GridPosition(0, 1), oneResolvedSync.snapshot.position)
-                    assertEquals(GridPosition(8, 7), twoResolvedSync.snapshot.position)
+                    assertEquals(expectedStep(p1Start, Direction.EAST), oneResolvedSync.snapshot.position)
+                    assertEquals(expectedStep(p2Start, Direction.WEST), twoResolvedSync.snapshot.position)
                     assertEquals(GamePhase.IN_PROGRESS, server.boardState.value.phase)
                     assertTrue(server.boardState.value.visibleTiles.isEmpty())
                 }
@@ -86,4 +148,9 @@ class SubLegendsServerTest {
 
     private fun BufferedReader.receive(): ServerMessage =
         ProtocolCodec.decodeServer(readLine() ?: error("Desktop closed the connection"))
+
+    private fun expectedStep(position: GridPosition, direction: Direction): GridPosition {
+        val candidate = position.step(direction)
+        return if (candidate.isWithinGrid()) candidate else position
+    }
 }

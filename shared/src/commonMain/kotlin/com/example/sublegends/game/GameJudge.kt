@@ -1,6 +1,11 @@
 package com.example.sublegends.game
 
-class GameJudge(val gridSize: Int = DEFAULT_GRID_SIZE) {
+import kotlin.random.Random
+
+class GameJudge(
+    val gridSize: Int = DEFAULT_GRID_SIZE,
+    private val random: Random = Random.Default,
+) {
 
     sealed interface SubmissionResult {
         data object AcceptedWaitingForOpponent : SubmissionResult
@@ -336,14 +341,22 @@ class GameJudge(val gridSize: Int = DEFAULT_GRID_SIZE) {
     }
 
     private fun resetSubmarines() {
+        val cellCount = gridSize * gridSize
+        val playerOneIndex = random.nextInt(cellCount)
+        val playerTwoIndex = random.nextInt(cellCount - 1).let { candidate ->
+            if (candidate >= playerOneIndex) candidate + 1 else candidate
+        }
+        val playerOnePosition = GridPosition(playerOneIndex / gridSize, playerOneIndex % gridSize)
+        val playerTwoPosition = GridPosition(playerTwoIndex / gridSize, playerTwoIndex % gridSize)
+
         submarines[PlayerId.PLAYER_1] = SubmarineState(
             playerId = PlayerId.PLAYER_1,
-            position = GridPosition(0, 0),
+            position = playerOnePosition,
             facing = Direction.EAST,
         )
         submarines[PlayerId.PLAYER_2] = SubmarineState(
             playerId = PlayerId.PLAYER_2,
-            position = GridPosition(gridSize - 1, gridSize - 1),
+            position = playerTwoPosition,
             facing = Direction.WEST,
         )
     }

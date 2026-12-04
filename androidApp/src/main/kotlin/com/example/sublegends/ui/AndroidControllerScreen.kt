@@ -350,6 +350,7 @@ private fun LocalTileViewCard(
     hasChosenDirection: Boolean,
 ) {
     val accent = playerAccentColor(playerId)
+    val headingWater = headingWaterColor(tileView.facing)
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -394,7 +395,7 @@ private fun LocalTileViewCard(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxSize()
-                    .background(SubPalette.FogTile, RoundedCornerShape(12.dp))
+                    .background(headingWater, RoundedCornerShape(12.dp))
                     .border(
                         width = 2.dp,
                         color = if (!tileView.canMoveInFacingDirection) SubPalette.WallHazard else accent.copy(alpha = 0.6f),
@@ -424,6 +425,13 @@ private fun LocalTileViewCard(
             )
         }
     }
+}
+
+internal fun headingWaterColor(direction: Direction) = when (direction) {
+    Direction.NORTH -> SubPalette.NorthWater
+    Direction.EAST -> SubPalette.EastWater
+    Direction.SOUTH -> SubPalette.SouthWater
+    Direction.WEST -> SubPalette.WestWater
 }
 
 @Composable

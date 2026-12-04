@@ -16,7 +16,10 @@ import com.example.sublegends.ui.DesktopJudgeScreen
 
 fun main() = application {
     var activePort by remember { mutableStateOf(DEFAULT_SERVER_PORT) }
-    val server = remember(activePort) { SubLegendsServer(requestedPort = activePort) }
+    var singlePlayerMode by remember { mutableStateOf(false) }
+    val server = remember(activePort, singlePlayerMode) {
+        SubLegendsServer(requestedPort = activePort, singlePlayerMode = singlePlayerMode)
+    }
 
     DisposableEffect(server) {
         server.start()
@@ -38,7 +41,9 @@ fun main() = application {
             boardState = boardState,
             serverStatus = serverStatus,
             initialPort = activePort,
+            singlePlayerMode = singlePlayerMode,
             onRestartServer = { newPort -> activePort = newPort },
+            onGameModeChange = { singlePlayerMode = it },
             onResetMatch = { server.resetMatch() },
         )
     }

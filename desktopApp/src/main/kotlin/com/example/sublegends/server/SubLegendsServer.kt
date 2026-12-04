@@ -32,9 +32,13 @@ class SubLegendsServer(
     private val requestedPort: Int = DEFAULT_SERVER_PORT,
     gridSize: Int = DEFAULT_GRID_SIZE,
     private val enableDiscovery: Boolean = true,
+    private val singlePlayerMode: Boolean = false,
 ) : AutoCloseable {
 
-    private val judge = GameJudge(gridSize)
+    private val judge = GameJudge(gridSize).apply {
+        if (singlePlayerMode) setPlayerConnected(PlayerId.PLAYER_2, true)
+    }
+    private val ai = SubmarineAi()
     private val judgeLock = Any()
     private val clients = ConcurrentHashMap<PlayerId, ClientConnection>()
     private val executor: ExecutorService = Executors.newCachedThreadPool { runnable ->
@@ -129,6 +133,11 @@ class SubLegendsServer(
                 return
             }
 
+            if (singlePlayerMode && joinRequest.preferredPlayer == PlayerId.PLAYER_2) {
+                conn.send(ServerMessage.JoinRejected("Player 2 is reserved for the AI. Connect as Player 1."))
+                return
+            }
+
             val joinOutcome = synchronized(judgeLock) {
                 val slot = allocateSlotLocked(joinRequest.preferredPlayer)
                 if (slot == null) {
@@ -192,7 +201,10 @@ class SubLegendsServer(
         }
 
         val outcome = synchronized(judgeLock) {
-            val result = judge.submitTurn(message.submission)
+            var result = judge.submitTurn(message.submission)
+            if (singlePlayerMode && result == GameJudge.SubmissionResult.AcceptedWaitingForOpponent) {
+                result = judge.submitTurn(ai.chooseTurn(judge.boardState()))
+            }
             result to publishStateAndSnapshotsLocked()
         }
 
@@ -214,6 +226,9 @@ class SubLegendsServer(
     }
 
     private fun allocateSlotLocked(preferred: PlayerId?): PlayerId? {
+        if (singlePlayerMode) {
+            return PlayerId.PLAYER_1.takeUnless { clients.containsKey(it) }
+        }
         if (preferred != null && !clients.containsKey(preferred)) {
             return preferred
         }

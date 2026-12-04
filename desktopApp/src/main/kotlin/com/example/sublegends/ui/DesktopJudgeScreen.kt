@@ -53,7 +53,9 @@ fun DesktopJudgeScreen(
     boardState: JudgeBoardState,
     serverStatus: ServerStatus,
     initialPort: Int,
+    singlePlayerMode: Boolean,
     onRestartServer: (Int) -> Unit,
+    onGameModeChange: (Boolean) -> Unit,
     onResetMatch: () -> Unit,
 ) {
     SubLegendsTheme {
@@ -71,7 +73,9 @@ fun DesktopJudgeScreen(
                     boardState = boardState,
                     serverStatus = serverStatus,
                     initialPort = initialPort,
+                    singlePlayerMode = singlePlayerMode,
                     onRestartServer = onRestartServer,
+                    onGameModeChange = onGameModeChange,
                     onResetMatch = onResetMatch,
                 )
 
@@ -86,6 +90,7 @@ fun DesktopJudgeScreen(
 
                     SideIntelPanel(
                         boardState = boardState,
+                        singlePlayerMode = singlePlayerMode,
                         modifier = Modifier.weight(0.85f).fillMaxHeight(),
                     )
                 }
@@ -99,7 +104,9 @@ private fun TopHeaderBar(
     boardState: JudgeBoardState,
     serverStatus: ServerStatus,
     initialPort: Int,
+    singlePlayerMode: Boolean,
     onRestartServer: (Int) -> Unit,
+    onGameModeChange: (Boolean) -> Unit,
     onResetMatch: () -> Unit,
 ) {
     var portInput by remember(initialPort) { mutableStateOf(initialPort.toString()) }
@@ -165,6 +172,15 @@ private fun TopHeaderBar(
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Button(
+                onClick = { onGameModeChange(!singlePlayerMode) },
+                colors = ButtonDefaults.buttonColors(containerColor = SubPalette.Panel),
+            ) {
+                Text(
+                    if (singlePlayerMode) "Switch to 2 Players" else "Play vs AI",
+                    color = SubPalette.TextPrimary,
+                )
+            }
             OutlinedTextField(
                 value = portInput,
                 onValueChange = { portInput = it.filter(Char::isDigit).take(5) },
@@ -351,6 +367,7 @@ private fun GridCell(
 @Composable
 private fun SideIntelPanel(
     boardState: JudgeBoardState,
+    singlePlayerMode: Boolean,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -378,6 +395,11 @@ private fun SideIntelPanel(
             PlayerId.entries.forEach { playerId ->
                 PlayerStatusCard(
                     playerId = playerId,
+                    displayName = if (singlePlayerMode && playerId == PlayerId.PLAYER_2) {
+                        "Player 2 (AI)"
+                    } else {
+                        playerId.label
+                    },
                     connected = playerId in boardState.connectedPlayers,
                     lockedIn = playerId in boardState.lockedPlayers,
                 )
@@ -421,7 +443,7 @@ private fun SideIntelPanel(
             )
             if (boardState.publicLog.isEmpty()) {
                 Text(
-                    text = "Awaiting both phones to connect to the open port...",
+                    text = "Awaiting ${if (singlePlayerMode) "your phone" else "both phones"} to connect to the open port...",
                     color = SubPalette.TextMuted,
                     fontSize = 13.sp,
                 )
@@ -472,6 +494,7 @@ private fun WinnerBanner(winner: GameWinner) {
 @Composable
 private fun PlayerStatusCard(
     playerId: PlayerId,
+    displayName: String,
     connected: Boolean,
     lockedIn: Boolean,
 ) {
@@ -495,7 +518,7 @@ private fun PlayerStatusCard(
                     .background(if (connected) SubPalette.ReadyGreen else SubPalette.TextMuted, CircleShape),
             )
             Text(
-                text = playerId.label,
+                text = displayName,
                 color = accent,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
