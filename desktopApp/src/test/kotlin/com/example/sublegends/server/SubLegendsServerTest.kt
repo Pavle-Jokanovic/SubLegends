@@ -59,7 +59,11 @@ class SubLegendsServerTest {
                     if (aiTurn.action == TurnAction.MOVE) expectedStep(aiStart, aiTurn.direction) else aiStart,
                     server.boardState.value.submarines.getValue(PlayerId.PLAYER_2).position,
                 )
-                assertTrue(server.boardState.value.visibleTiles.isEmpty())
+                assertTrue(server.boardState.value.visibleTiles.isNotEmpty())
+                assertTrue(
+                    server.boardState.value.lastResolution?.sonarPulses
+                        ?.any { it.user == PlayerId.PLAYER_2 } == true
+                )
             }
         }
     }

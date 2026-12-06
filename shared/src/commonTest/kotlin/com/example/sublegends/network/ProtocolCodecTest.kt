@@ -51,6 +51,7 @@ class ProtocolCodecTest {
             winner = GameWinner.PLAYER_1,
             statusMessage = "100% hit | enemy at R3 C6\nVictory!",
             sonarDetectedOpponent = GridPosition(2, 6),
+            canFireMissile = false,
         )
 
         val accepted = ServerMessage.JoinAccepted(snapshot)

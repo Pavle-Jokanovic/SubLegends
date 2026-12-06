@@ -51,6 +51,7 @@ data class AndroidUiState(
             val direction = selectedDirection ?: return false
             if (snap.phase != GamePhase.IN_PROGRESS || snap.lockedIn) return false
             val view = tileView ?: return false
+            if (selectedAction == TurnAction.MISSILE && !snap.canFireMissile) return false
             return selectedAction != TurnAction.MOVE || !view.hasWall(direction)
         }
 }
@@ -173,6 +174,13 @@ class AndroidGameController(
             return
         }
         if (snap.phase != GamePhase.IN_PROGRESS || snap.lockedIn) return
+
+        if (state.selectedAction == TurnAction.MISSILE && !snap.canFireMissile) {
+            _uiState.update {
+                it.copy(errorMessage = "Missile cooldown: wait one turn before firing again.")
+            }
+            return
+        }
 
         val tileView = buildPlayerTileView(snap.position, direction, snap.gridSize)
         if (state.selectedAction == TurnAction.MOVE && !tileView.canMoveInFacingDirection) {

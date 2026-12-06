@@ -8,6 +8,7 @@ import com.example.sublegends.game.SubmarineState
 import com.example.sublegends.game.TurnAction
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 class SubmarineAiTest {
 
@@ -33,12 +34,14 @@ class SubmarineAiTest {
             board(
                 aiPosition = GridPosition(4, 7),
                 opponentPosition = GridPosition(4, 2),
+                turnNumber = 5,
             )
         )
         val columnShot = ai.chooseTurn(
             board(
                 aiPosition = GridPosition(7, 4),
                 opponentPosition = GridPosition(2, 4),
+                turnNumber = 5,
             )
         )
 
@@ -48,9 +51,45 @@ class SubmarineAiTest {
         assertEquals(Direction.NORTH, columnShot.direction)
     }
 
-    private fun board(aiPosition: GridPosition, opponentPosition: GridPosition) =
+    @Test
+    fun usesSonarEveryThreeTurnsToRevealItsLocation() {
+        val sonarTurns = listOf(1, 4, 7).map { turnNumber ->
+            ai.chooseTurn(
+                board(
+                    aiPosition = GridPosition(8, 8),
+                    opponentPosition = GridPosition(2, 7),
+                    turnNumber = turnNumber,
+                )
+            )
+        }
+
+        assertTrue(sonarTurns.all { it.action == TurnAction.SONAR })
+        assertTrue(sonarTurns.all { it.direction == Direction.NORTH })
+    }
+
+    @Test
+    fun respectsMissileCooldownWhenAlignedWithOpponent() {
+        val turn = ai.chooseTurn(
+            board(
+                aiPosition = GridPosition(4, 7),
+                opponentPosition = GridPosition(4, 2),
+                turnNumber = 5,
+                missileReady = false,
+            )
+        )
+
+        assertEquals(TurnAction.MOVE, turn.action)
+    }
+
+    private fun board(
+        aiPosition: GridPosition,
+        opponentPosition: GridPosition,
+        turnNumber: Int = 5,
+        missileReady: Boolean = true,
+    ) =
         GameJudge().boardState().copy(
-            turnNumber = 4,
+            turnNumber = turnNumber,
+            missileReadyPlayers = if (missileReady) setOf(PlayerId.PLAYER_2) else emptySet(),
             submarines = mapOf(
                 PlayerId.PLAYER_1 to SubmarineState(PlayerId.PLAYER_1, opponentPosition, Direction.EAST),
                 PlayerId.PLAYER_2 to SubmarineState(PlayerId.PLAYER_2, aiPosition, Direction.WEST),

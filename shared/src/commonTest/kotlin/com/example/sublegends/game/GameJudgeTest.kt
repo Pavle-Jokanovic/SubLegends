@@ -187,6 +187,49 @@ class GameJudgeTest {
         assertTrue(initialPositions != resetPositions)
     }
 
+    @Test
+    fun missileRequiresOneCompleteTurnCooldown() {
+        val judge = GameJudge(random = Random(18))
+        connect(judge)
+        val p1Start = judge.playerSnapshot(PlayerId.PLAYER_1).position
+        val p2Start = judge.playerSnapshot(PlayerId.PLAYER_2).position
+        val firstShotDirection = directionAwayFrom(p1Start, p2Start)
+
+        runTurn(judge, firstShotDirection, TurnAction.MISSILE, TurnAction.SONAR)
+        assertFalse(judge.playerSnapshot(PlayerId.PLAYER_1).canFireMissile)
+
+        val rejected = judge.submitTurn(
+            TurnSubmission(
+                PlayerId.PLAYER_1,
+                judge.boardState().turnNumber,
+                judge.playerSnapshot(PlayerId.PLAYER_1).position,
+                firstShotDirection,
+                TurnAction.MISSILE,
+            )
+        )
+        assertEquals(
+            "Missile cooldown: wait one turn before firing again.",
+            assertIs<GameJudge.SubmissionResult.Rejected>(rejected).reason,
+        )
+
+        runTurn(judge, Direction.EAST, TurnAction.SONAR, TurnAction.SONAR)
+        assertTrue(judge.playerSnapshot(PlayerId.PLAYER_1).canFireMissile)
+
+        val readyShot = judge.submitTurn(
+            TurnSubmission(
+                PlayerId.PLAYER_1,
+                judge.boardState().turnNumber,
+                judge.playerSnapshot(PlayerId.PLAYER_1).position,
+                directionAwayFrom(
+                    judge.playerSnapshot(PlayerId.PLAYER_1).position,
+                    judge.playerSnapshot(PlayerId.PLAYER_2).position,
+                ),
+                TurnAction.MISSILE,
+            )
+        )
+        assertIs<GameJudge.SubmissionResult.AcceptedWaitingForOpponent>(readyShot)
+    }
+
     private fun connect(judge: GameJudge) {
         PlayerId.entries.forEach { judge.setPlayerConnected(it, true) }
     }
@@ -208,4 +251,12 @@ class GameJudgeTest {
 
     private fun openDirection(position: GridPosition, gridSize: Int): Direction =
         Direction.entries.first { position.step(it).isWithinGrid(gridSize) }
+
+    private fun directionAwayFrom(position: GridPosition, target: GridPosition): Direction = when {
+        position.row == target.row ->
+            if (target.col > position.col) Direction.WEST else Direction.EAST
+        position.col == target.col ->
+            if (target.row > position.row) Direction.NORTH else Direction.SOUTH
+        else -> Direction.EAST
+    }
 }

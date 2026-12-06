@@ -111,6 +111,7 @@ data class JudgeBoardState(
     val lastResolution: TurnResolution?,
     val winner: GameWinner?,
     val publicLog: List<String>,
+    val missileReadyPlayers: Set<PlayerId> = PlayerId.entries.toSet(),
 ) {
     fun visibleSubmarines(): List<SubmarineState> =
         submarines.values.filter { sub ->
@@ -131,4 +132,5 @@ data class PlayerSnapshot(
     val winner: GameWinner?,
     val statusMessage: String,
     val sonarDetectedOpponent: GridPosition? = null,
+    val canFireMissile: Boolean = true,
 )

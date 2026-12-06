@@ -15,13 +15,14 @@ ends the match.
 
 Select **Play vs AI** in the desktop app to start a single-player match. Connect
 the phone as Player 1; Player 2 is reserved for the AI. The AI moves toward the
-player and fires a missile whenever they are in the same row or column. Switch
-back to two-player mode from the desktop window to host a LAN match again.
+player, uses sonar every three turns to reveal its position, and fires a missile
+whenever they are in the same row or column and its weapon is ready. Missiles
+have a one-turn cooldown after firing. Switch back to two-player mode from the
+desktop window to host a LAN match again.
 
 ## Running
 
-Start the desktop app with `./gradlew :desktopApp:run`. The Android app can be installed on a phone with:
-`./gradlew :androidApp:installDebug`.
+Start the desktop app with `./gradlew :desktopApp:run`.
 It starts the game server on TCP port `8765` and LAN discovery on UDP port
 `8766`; the desktop window shows the host's LAN addresses and listening port.
 In multiplayer mode, on each Android phone scan for the desktop host or enter

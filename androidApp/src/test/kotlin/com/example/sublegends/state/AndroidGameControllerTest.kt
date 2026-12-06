@@ -72,6 +72,25 @@ class AndroidGameControllerTest {
         controller.close()
     }
 
+    @Test
+    fun preventsLockingMissileDuringCooldown() = runBlocking {
+        val transport = FakeSubClientTransport()
+        val controller = controller(transport)
+        transport.emit(snapshot(position = GridPosition(4, 4)).copy(canFireMissile = false))
+
+        controller.selectDirection(Direction.EAST)
+        controller.selectAction(TurnAction.MISSILE)
+        assertFalse(controller.uiState.value.canLockTurn)
+        controller.lockInTurn()
+
+        assertEquals(emptyList(), transport.sentMessages)
+        assertEquals(
+            "Missile cooldown: wait one turn before firing again.",
+            controller.uiState.value.errorMessage,
+        )
+        controller.close()
+    }
+
     private fun controller(transport: FakeSubClientTransport) = AndroidGameController(
         transport = transport,
         scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined),

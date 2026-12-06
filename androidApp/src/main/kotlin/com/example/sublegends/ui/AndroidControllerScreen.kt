@@ -303,6 +303,7 @@ private fun SubmarineBridgeScreen(
             selectedAction = uiState.selectedAction,
             selectedDirection = uiState.selectedDirection,
             tileView = tileView,
+            canFireMissile = snapshot.canFireMissile,
             enabled = controlsEnabled,
             onSelectAction = onSelectAction,
         )
@@ -576,6 +577,7 @@ private fun ActionButtonsRow(
     selectedAction: TurnAction,
     selectedDirection: Direction?,
     tileView: PlayerTileViewState,
+    canFireMissile: Boolean,
     enabled: Boolean,
     onSelectAction: (TurnAction) -> Unit,
 ) {
@@ -607,10 +609,10 @@ private fun ActionButtonsRow(
                 modifier = Modifier.weight(1f),
             )
             ActionOptionButton(
-                label = "Missile",
+                label = if (canFireMissile) "Missile" else "Missile (Cooldown)",
                 selected = selectedAction == TurnAction.MISSILE,
                 accent = SubPalette.MissileGlow,
-                enabled = enabled,
+                enabled = enabled && canFireMissile,
                 onClick = { onSelectAction(TurnAction.MISSILE) },
                 modifier = Modifier.weight(1f),
             )
@@ -621,6 +623,13 @@ private fun ActionButtonsRow(
                 enabled = enabled,
                 onClick = { onSelectAction(TurnAction.SONAR) },
                 modifier = Modifier.weight(1f),
+            )
+        }
+        if (!canFireMissile) {
+            Text(
+                text = "Missile recharges after you complete one turn.",
+                color = SubPalette.TextMuted,
+                fontSize = 11.sp,
             )
         }
     }

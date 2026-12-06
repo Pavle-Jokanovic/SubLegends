@@ -15,28 +15,12 @@ class SubmarineAi(private val playerId: PlayerId = PlayerId.PLAYER_2) {
         val rowDistance = target.row - submarine.position.row
         val colDistance = target.col - submarine.position.col
 
-        val action: TurnAction
-        val direction: Direction
-        when {
-            rowDistance == 0 -> {
-                action = TurnAction.MISSILE
-                direction = if (colDistance >= 0) Direction.EAST else Direction.WEST
-            }
-
-            colDistance == 0 -> {
-                action = TurnAction.MISSILE
-                direction = if (rowDistance >= 0) Direction.SOUTH else Direction.NORTH
-            }
-
-            abs(rowDistance) >= abs(colDistance) -> {
-                action = TurnAction.MOVE
-                direction = if (rowDistance > 0) Direction.SOUTH else Direction.NORTH
-            }
-
-            else -> {
-                action = TurnAction.MOVE
-                direction = if (colDistance > 0) Direction.EAST else Direction.WEST
-            }
+        val direction = directionToward(rowDistance, colDistance)
+        val alignedWithTarget = rowDistance == 0 || colDistance == 0
+        val action = when {
+            board.turnNumber % SONAR_INTERVAL_TURNS == 1 -> TurnAction.SONAR
+            alignedWithTarget && playerId in board.missileReadyPlayers -> TurnAction.MISSILE
+            else -> TurnAction.MOVE
         }
 
         return TurnSubmission(
@@ -46,5 +30,17 @@ class SubmarineAi(private val playerId: PlayerId = PlayerId.PLAYER_2) {
             direction = direction,
             action = action,
         )
+    }
+
+    private fun directionToward(rowDistance: Int, colDistance: Int): Direction = when {
+        rowDistance == 0 -> if (colDistance >= 0) Direction.EAST else Direction.WEST
+        colDistance == 0 -> if (rowDistance >= 0) Direction.SOUTH else Direction.NORTH
+        abs(rowDistance) >= abs(colDistance) ->
+            if (rowDistance > 0) Direction.SOUTH else Direction.NORTH
+        else -> if (colDistance > 0) Direction.EAST else Direction.WEST
+    }
+
+    private companion object {
+        const val SONAR_INTERVAL_TURNS = 3
     }
 }

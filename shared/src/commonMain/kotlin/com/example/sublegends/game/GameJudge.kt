@@ -16,6 +16,7 @@ class GameJudge(
     private val connectedPlayers = mutableSetOf<PlayerId>()
     private val pendingTurns = mutableMapOf<PlayerId, TurnSubmission>()
     private val submarines = mutableMapOf<PlayerId, SubmarineState>()
+    private val missileReadyTurn = mutableMapOf<PlayerId, Int>()
     private var visibleTiles: Map<GridPosition, Set<TileRevealSource>> = emptyMap()
     private var lastResolution: TurnResolution? = null
     private var lastTurnMessages = mutableMapOf<PlayerId, String>()
@@ -42,6 +43,7 @@ class GameJudge(
         lastResolution = lastResolution,
         winner = winner,
         publicLog = publicLog.toList(),
+        missileReadyPlayers = PlayerId.entries.filterTo(mutableSetOf()) { canFireMissile(it) },
     )
 
     fun playerSnapshot(playerId: PlayerId): PlayerSnapshot {
@@ -60,6 +62,7 @@ class GameJudge(
             winner = winner,
             statusMessage = lastTurnMessages[playerId] ?: defaultStatusMessage(playerId),
             sonarDetectedOpponent = lastSonarDetections[playerId],
+            canFireMissile = canFireMissile(playerId),
         )
     }
 
@@ -87,6 +90,8 @@ class GameJudge(
         lastResolution = null
         lastTurnMessages.clear()
         lastSonarDetections.clear()
+        missileReadyTurn.clear()
+        PlayerId.entries.forEach { missileReadyTurn[it] = 1 }
         publicLog.clear()
         turnNumber = 1
         winner = null
@@ -116,6 +121,9 @@ class GameJudge(
                 "Position out of sync: judge has ${currentSub.position.formatLabel()}."
             )
         }
+        if (submission.action == TurnAction.MISSILE && !canFireMissile(submission.playerId)) {
+            return SubmissionResult.Rejected("Missile cooldown: wait one turn before firing again.")
+        }
         if (submission.playerId in pendingTurns) {
             return SubmissionResult.Rejected("Turn $turnNumber already locked in.")
         }
@@ -138,6 +146,11 @@ class GameJudge(
         p2Command: TurnSubmission,
     ): TurnResolution {
         val currentTurn = turnNumber
+        listOf(p1Command, p2Command).forEach { command ->
+            if (command.action == TurnAction.MISSILE) {
+                missileReadyTurn[command.playerId] = currentTurn + 2
+            }
+        }
         val p1Moved = resolveMovement(submarines.getValue(PlayerId.PLAYER_1), p1Command)
         val p2Moved = resolveMovement(submarines.getValue(PlayerId.PLAYER_2), p2Command)
         submarines[PlayerId.PLAYER_1] = p1Moved
@@ -341,11 +354,13 @@ class GameJudge(
     }
 
     private fun resetSubmarines() {
+        PlayerId.entries.forEach { missileReadyTurn[it] = 1 }
         val cellCount = gridSize * gridSize
         val playerOneIndex = random.nextInt(cellCount)
         val playerTwoIndex = random.nextInt(cellCount - 1).let { candidate ->
             if (candidate >= playerOneIndex) candidate + 1 else candidate
         }
+
         val playerOnePosition = GridPosition(playerOneIndex / gridSize, playerOneIndex % gridSize)
         val playerTwoPosition = GridPosition(playerTwoIndex / gridSize, playerTwoIndex % gridSize)
 
@@ -360,6 +375,9 @@ class GameJudge(
             facing = Direction.WEST,
         )
     }
+
+    private fun canFireMissile(playerId: PlayerId): Boolean =
+        turnNumber >= (missileReadyTurn[playerId] ?: 1)
 
     private fun markTile(
         revealed: MutableMap<GridPosition, MutableSet<TileRevealSource>>,

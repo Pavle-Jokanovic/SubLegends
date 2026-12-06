@@ -127,7 +127,7 @@ object ProtocolCodec {
         }
     }
 
-    private const val SNAPSHOT_FIELD_COUNT = 13
+    private const val SNAPSHOT_FIELD_COUNT = 14
 
     private fun encodeSnapshot(s: PlayerSnapshot): String = listOf(
         s.playerId.name,
@@ -143,6 +143,7 @@ object ProtocolCodec {
         s.winner?.name ?: NONE,
         escape(s.statusMessage),
         s.sonarDetectedOpponent?.let { "${it.row},${it.col}" } ?: NONE,
+        s.canFireMissile.toString(),
     ).joinToString(DELIM)
 
     private fun decodeSnapshot(parts: List<String>, offset: Int): PlayerSnapshot {
@@ -168,6 +169,7 @@ object ProtocolCodec {
             winner = if (winnerToken == NONE) null else GameWinner.valueOf(winnerToken),
             statusMessage = unescape(parts[offset + 11]),
             sonarDetectedOpponent = sonarPosition,
+            canFireMissile = parts[offset + 13].toBooleanStrict(),
         )
     }
 
